@@ -267,6 +267,12 @@ export const questionListResponseSchema = z
   .strict();
 export type QuestionListResponse = z.infer<typeof questionListResponseSchema>;
 
+/** No paging, because the list is short and worked out again on every request. */
+export const relatedQuestionsResponseSchema = z
+  .object({ questions: z.array(questionSchema) })
+  .strict();
+export type RelatedQuestionsResponse = z.infer<typeof relatedQuestionsResponseSchema>;
+
 /** A Question as the Pending queue lists one. No other response names who wrote it, and only
  * a Reviewer reads the queue (ADR-0049). */
 export const pendingQuestionSchema = questionSchema.extend({ author: namedViewerSchema }).strict();
