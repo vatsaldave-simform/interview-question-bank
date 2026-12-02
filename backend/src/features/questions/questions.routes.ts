@@ -11,6 +11,7 @@ import {
   type QuestionHistoryResponse,
   type QuestionListResponse,
   type QuestionResponse,
+  type RelatedQuestionsResponse,
   type UpvoteSummary,
   type Viewer,
 } from "@iqb/shared";
@@ -22,6 +23,7 @@ import {
   findEventsAboutVisibleQuestion,
   findOwnUnpublishedQuestions,
   findPendingQuestionsForReview,
+  findQuestionsRelatedToVisibleQuestion,
   findVisibleQuestionById,
   type QuestionFromDb,
   type QuestionPage,
@@ -103,6 +105,18 @@ export function questionRoutes(database: Database): Router {
     if (events === null) throw new NotFoundError();
 
     const body: QuestionHistoryResponse = { events };
+    res.json(body);
+  });
+
+  router.get("/:id/related", async (req, res) => {
+    const viewer = authenticatedViewer(req);
+    const id = questionIdNamed(req);
+
+    const questions = await findQuestionsRelatedToVisibleQuestion(database, viewer, id);
+    if (questions === null) throw new NotFoundError();
+
+    const summarised = await withUpvoteSummaries(database, viewer, questions);
+    const body: RelatedQuestionsResponse = { questions: summarised.map(toQuestion) };
     res.json(body);
   });
 
