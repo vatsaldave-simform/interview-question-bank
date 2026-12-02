@@ -5,6 +5,7 @@ import {
   questionHistoryResponseSchema,
   questionListResponseSchema,
   questionResponseSchema,
+  relatedQuestionsResponseSchema,
   upvoteResponseSchema,
   type AddQuestionRequest,
   type EditQuestionRequest,
@@ -114,6 +115,18 @@ export function useQuestionHistory(id: string) {
         signal,
       }),
     select: (answer) => answer.events,
+  });
+}
+
+/** Its own request, so the Question's page never waits for the list. */
+export function useRelatedQuestions(id: string) {
+  return useQuery({
+    queryKey: ["questions", "related", id],
+    queryFn: ({ signal }) =>
+      callApi(`/api/questions/${encodeURIComponent(id)}/related`, relatedQuestionsResponseSchema, {
+        signal,
+      }),
+    select: (answer) => answer.questions,
   });
 }
 

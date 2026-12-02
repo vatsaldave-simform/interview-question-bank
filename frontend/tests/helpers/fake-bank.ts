@@ -47,6 +47,8 @@ export function fakeBank(
     if (asked.pathname === "/api/questions") return answerTheList(asked);
     if (asked.pathname === "/api/questions/pending") return aQueueOf([], asked);
     if (asked.pathname === "/api/questions/own") return aPageOf([], asked);
+    // No Related Questions, so the section hides and leaves the page as a test expects it.
+    if (asked.pathname.endsWith("/related")) return answersWith({ questions: [] });
     if (asked.pathname === "/api/categories") return answersWith(theCategories);
     if (asked.pathname === "/api/viewers") return answersWith({ viewers: [] });
     if (asked.pathname === "/api/clients") return answersWith({ clients: [] });

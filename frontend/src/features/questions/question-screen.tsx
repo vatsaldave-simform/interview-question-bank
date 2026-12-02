@@ -23,6 +23,7 @@ import { PublicationStateBadge } from "@/features/questions/publication-state-ba
 import { publicationStateWording } from "@/features/questions/publication-state-wording";
 import { QuestionHistory } from "@/features/questions/question-history";
 import { QuestionNotShown } from "@/features/questions/question-not-shown";
+import { QuestionRelatedQuestions } from "@/features/questions/question-related-questions";
 import { QuestionTags } from "@/features/questions/question-tags";
 import { backToBrowse } from "@/features/questions/question-trail";
 import { useQuestion } from "@/features/questions/questions.queries";
@@ -71,7 +72,10 @@ function QuestionInFull({ question }: { question: Question }) {
         <ActNotDone title={`This Question ${refusal.notDone}.`} reason={refusal.message} />
       )}
       <div className="grid items-start gap-section min-[980px]:grid-cols-[minmax(0,1fr)_300px]">
-        <AnswerNotes question={question} />
+        <div className="flex flex-col gap-section">
+          <AnswerNotes question={question} />
+          <QuestionRelatedQuestions questionId={question.id} />
+        </div>
         <AboutThisQuestion question={question} />
       </div>
     </article>

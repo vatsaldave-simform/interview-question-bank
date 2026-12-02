@@ -69,6 +69,7 @@ function aBankHolding(
       const question = held.get(path?.[1] ?? "");
       if (question === undefined) return undefined;
       if (path![2] === "history") return answersWith({ events: [] });
+      if (path![2] === "related") return answersWith({ questions: [] });
       if (path![2] === undefined) return answersWith({ question });
       const refused = await refuse(request);
       if (refused !== undefined) return refused;
