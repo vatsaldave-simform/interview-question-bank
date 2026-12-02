@@ -219,6 +219,19 @@ export function searchStatement(
   );
 }
 
+/** Null for a Question that is not Visible and one that does not exist alike (ADR-0002), so
+ * the list is never a way to find out a hidden Question exists. */
+export async function findQuestionsRelatedToVisibleQuestion(
+  database: Database,
+  viewer: Viewer,
+  id: string,
+): Promise<QuestionFromDb[] | null> {
+  const visible = await database.$queryRaw<{ id: string }[]>(visibleQuestionWithId(viewer, id));
+  if (visible.length === 0) return null;
+
+  return readQuestionRows(database, relatedStatement(viewer, id));
+}
+
 /** Published only, whoever is asking, a Reviewer included, so nobody submitting is told
  * about a Question waiting in a queue they may not see (ADR-0014). */
 export function findNearDuplicates(
@@ -441,6 +454,52 @@ function namingOneOf(clientIds: readonly string[] = []): Prisma.Sql[] {
                         WHERE qc."questionId" = q.id
                           AND qc."clientId" = ANY(${[...clientIds]}::uuid[]))`,
   ];
+}
+
+/** Ordered by shared words and never by Upvotes, which are read only after the list is cut
+ * (ADR-0043). */
+function relatedStatement(viewer: Viewer, id: string): Prisma.Sql {
+  return questionRowsStatement(
+    Prisma.sql`
+      WITH on_the_page AS (
+        -- Subject words come from this Question's text alone, without the words a
+        -- Question is asked with (ADR-0054).
+        SELECT q.id,
+               ARRAY(SELECT unnest(tsvector_to_array(to_tsvector('english', q.text)))
+                     EXCEPT
+                     SELECT unnest(${[...askingWords]}::text[])) AS words
+          FROM questions q
+         WHERE q.id = ${id}::uuid AND ${visibleQuestions(viewer)}
+      ),
+      technology AS (
+        SELECT qt."tagId"
+          FROM on_the_page
+          JOIN question_tags qt ON qt."questionId" = on_the_page.id
+          JOIN tags t ON t.id = qt."tagId"
+          JOIN categories c ON c.id = t."categoryId"
+         WHERE c.name = 'technology'
+      )
+      SELECT q.id,
+             cardinality(ARRAY(SELECT unnest(tsvector_to_array(q."searchVector"))
+                               INTERSECT
+                               SELECT unnest(on_the_page.words))) AS shared
+        FROM questions q, on_the_page
+       WHERE ${visibleQuestions(viewer)}
+         AND q."publicationState" = 'published'
+         AND q.id <> on_the_page.id
+         -- The words are roots already, so they go in quoted rather than cut down again.
+         -- With no words at all the query is null, and a null query matches nothing.
+         AND q."searchVector" @@ (SELECT string_agg(quote_literal(word), ' | ')::tsquery
+                                    FROM unnest(on_the_page.words) AS word)
+         AND (NOT EXISTS (SELECT 1 FROM technology)
+              OR EXISTS (SELECT 1 FROM question_tags qt
+                          WHERE qt."questionId" = q.id
+                            AND qt."tagId" IN (SELECT "tagId" FROM technology)))
+       ORDER BY shared DESC, q."createdAt" DESC, q.id DESC
+       LIMIT ${mostRelatedQuestionsShown}
+    `,
+    Prisma.sql`page.shared DESC, q."createdAt" DESC, q.id DESC`,
+  );
 }
 
 /** Closest first and none below the threshold, over Question text alone (ADR-0004), and
@@ -708,6 +767,8 @@ type QuestionRowInSql = Omit<QuestionFromDb, "tags"> & {
 // The id settles a createdAt tie, so no Question shifts between two pages.
 const newestFirst = Prisma.sql`q."createdAt" DESC, q.id DESC`;
 const oldestFirst = Prisma.sql`q."createdAt" ASC, q.id ASC`;
+
+const mostRelatedQuestionsShown = 5;
 
 /** Which Visible Questions one check compares against. */
 type NearDuplicateReach = { states: readonly PublicationState[]; excluding?: string };
